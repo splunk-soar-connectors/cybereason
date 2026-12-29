@@ -67,23 +67,32 @@ class CybereasonPoller:
 
             if is_first_poll:
                 connector.save_progress(
-                    "This is a first time poll. We will poll for malops from the last {days} days", days=malop_historical_days
+                    "This is a first time poll. We will poll for malops from the last {days} days",
+                    days=malop_historical_days,
                 )
                 malop_start_time = current_time + datetime.timedelta(days=-malop_historical_days)
                 connector.save_progress(
-                    "This is a first time poll. We will poll for malware from the last {days} days", days=malware_historical_days
+                    "This is a first time poll. We will poll for malware from the last {days} days",
+                    days=malware_historical_days,
                 )
                 malware_millisec_since_last_poll = malware_historical_days * 60 * 60 * 24 * 1000
                 state["is_first_poll"] = False
             else:
                 last_poll_timestamp = datetime.datetime.fromtimestamp(state["last_poll_timestamp"])
                 malop_start_time = last_poll_timestamp
-                malware_millisec_since_last_poll = round((current_time - last_poll_timestamp).total_seconds() * 1000)
+                malware_millisec_since_last_poll = round(
+                    (current_time - last_poll_timestamp).total_seconds() * 1000
+                )
             state["last_poll_timestamp"] = current_time.timestamp()
             connector.save_progress(
-                "Getting malops between {start_time} and {current_time}", start_time=malop_start_time, current_time=current_time
+                "Getting malops between {start_time} and {current_time}",
+                start_time=malop_start_time,
+                current_time=current_time,
             )
-            connector.save_progress("Getting malware for the last {msec} milliseconds", msec=malware_millisec_since_last_poll)
+            connector.save_progress(
+                "Getting malware for the last {msec} milliseconds",
+                msec=malware_millisec_since_last_poll,
+            )
 
             # Initialize the session that will be used throughout the poller
             self.cr_session = CybereasonSession(connector).get_session()
@@ -91,9 +100,15 @@ class CybereasonPoller:
             # When called as a scheduled poll, max_container count comes as 4294967295 which causes a Cybereason API error.
             container_count = min(int(param.get(phantom.APP_JSON_CONTAINER_COUNT)), 5000)
             success = success & self._fetch_and_ingest_malops(
-                connector, config, malop_start_time_microsec_timestamp, current_time.timestamp() * 1000, container_count
+                connector,
+                config,
+                malop_start_time_microsec_timestamp,
+                current_time.timestamp() * 1000,
+                container_count,
             )
-            success = success & self._fetch_and_ingest_malwares(connector, config, malware_millisec_since_last_poll, container_count)
+            success = success & self._fetch_and_ingest_malwares(
+                connector, config, malware_millisec_since_last_poll, container_count
+            )
         except Exception as e:
             success = False
             err = connector._get_error_message_from_exception(e)
@@ -105,18 +120,28 @@ class CybereasonPoller:
 
         if success:
             connector.save_progress("Successfully completed polling for Malop and Malware events")
-            return action_result.set_status(phantom.APP_SUCCESS, "Malop and Malware ingestion completed successfully")
+            return action_result.set_status(
+                phantom.APP_SUCCESS, "Malop and Malware ingestion completed successfully"
+            )
         else:
             return action_result.set_status(
-                phantom.APP_ERROR, "Error when polling for Malop and Malware. Please refer the logs for more details"
+                phantom.APP_ERROR,
+                "Error when polling for Malop and Malware. Please refer the logs for more details",
             )
 
-    def _fetch_and_ingest_malops(self, connector, config, start_time_microsec_timestamp, end_time_microsec, container_count):
+    def _fetch_and_ingest_malops(
+        self, connector, config, start_time_microsec_timestamp, end_time_microsec, container_count
+    ):
         # Fetch Malops
         success = True
-        malops_dict = self._get_malops(connector, config, start_time_microsec_timestamp, end_time_microsec, container_count)
+        malops_dict = self._get_malops(
+            connector, config, start_time_microsec_timestamp, end_time_microsec, container_count
+        )
         malop_ids = list(malops_dict.keys())
-        connector.save_progress("Fetched {number_of_malops} malops from Cybereason console", number_of_malops=len(malop_ids))
+        connector.save_progress(
+            "Fetched {number_of_malops} malops from Cybereason console",
+            number_of_malops=len(malop_ids),
+        )
 
         # Ingest Malops
         connector.save_progress("Ingesting malops...")
@@ -128,16 +153,25 @@ class CybereasonPoller:
             ingested_count = ingested_count + 1
             if ingested_count % show_progress_after == 0:
                 percent_complete = round(float(ingested_count) / len(malop_ids) * 100)
-                connector.save_progress("{percent_complete}% complete", percent_complete=percent_complete)
+                connector.save_progress(
+                    "{percent_complete}% complete", percent_complete=percent_complete
+                )
         if percent_complete != 100:
             connector.save_progress("100% complete")
         return success
 
-    def _fetch_and_ingest_malwares(self, connector, config, malware_millisec_since_last_poll, container_count):
+    def _fetch_and_ingest_malwares(
+        self, connector, config, malware_millisec_since_last_poll, container_count
+    ):
         # Fetch Malwares
         success = True
-        malwares_array = self._get_malware(connector, malware_millisec_since_last_poll, container_count)
-        connector.save_progress("Fetched {number_of_malwares} malwares from Cybereason console", number_of_malwares=len(malwares_array))
+        malwares_array = self._get_malware(
+            connector, malware_millisec_since_last_poll, container_count
+        )
+        connector.save_progress(
+            "Fetched {number_of_malwares} malwares from Cybereason console",
+            number_of_malwares=len(malwares_array),
+        )
 
         # Ingest malware
         connector.save_progress("Ingesting malware...")
@@ -149,7 +183,9 @@ class CybereasonPoller:
             ingested_count = ingested_count + 1
             if ingested_count % show_progress_after == 0:
                 percent_complete = round(float(ingested_count) / len(malwares_array) * 100)
-                connector.save_progress("{percent_complete}% complete", percent_complete=percent_complete)
+                connector.save_progress(
+                    "{percent_complete}% complete", percent_complete=percent_complete
+                )
         if percent_complete != 100:
             connector.save_progress("100% complete")
         return success
@@ -160,27 +196,41 @@ class CybereasonPoller:
         try:
             if not self.feature_translation:
                 url = f"{connector._base_url}/rest/translate/features/all"
-                self.feature_translation = self.cr_session.get(url, timeout=DEFAULT_REQUEST_TIMEOUT).json()
+                self.feature_translation = self.cr_session.get(
+                    url, timeout=DEFAULT_REQUEST_TIMEOUT
+                ).json()
             # At this point we are guaranteed to have a feature translation
-            (decision_feature_type, decision_feature_key) = self._get_decision_feature_details(decision_feature)
-            feature_description = self.feature_translation[decision_feature_type][decision_feature_key]["translatedName"]
+            (decision_feature_type, decision_feature_key) = self._get_decision_feature_details(
+                decision_feature
+            )
+            feature_description = self.feature_translation[decision_feature_type][
+                decision_feature_key
+            ]["translatedName"]
         except Exception as e:
             err = connector._get_error_message_from_exception(e)
-            connector.debug_print(f"Warning: Exception when getting feature translation table. {err}")
+            connector.debug_print(
+                f"Warning: Exception when getting feature translation table. {err}"
+            )
 
         return feature_description
 
     def _get_decision_feature_details(self, decision_feature):
         # Sample decision_feature is "Process.lsassMemoryAccessMalop(Malop decision)".
         decision_feature_type = decision_feature.split(".")[0]  # "Process" in our example
-        decision_feature_key = decision_feature.split(".")[1].split("(")[0]  # "lsassMemoryAccessMalop" in our example
+        decision_feature_key = decision_feature.split(".")[1].split("(")[
+            0
+        ]  # "lsassMemoryAccessMalop" in our example
         return (decision_feature_type, decision_feature_key)
 
     def _get_sensor_details(self, connector, machine_name):
         url = f"{connector._base_url}/rest/sensors/query"
         query = {
             "filters": [
-                {"fieldName": "machineName", "operator": "ContainsIgnoreCase", "values": [machine_name]},
+                {
+                    "fieldName": "machineName",
+                    "operator": "ContainsIgnoreCase",
+                    "values": [machine_name],
+                },
                 {"fieldName": "status", "operator": "NotEquals", "values": ["Archived"]},
             ],
             "sortingFieldName": "machineName",
@@ -194,7 +244,9 @@ class CybereasonPoller:
         iterCount = 0
         try:
             while hasMoreSensors and iterCount < 100:
-                response = self.cr_session.post(url=url, json=query, headers=connector._headers, timeout=DEFAULT_REQUEST_TIMEOUT)
+                response = self.cr_session.post(
+                    url=url, json=query, headers=connector._headers, timeout=DEFAULT_REQUEST_TIMEOUT
+                )
                 result = response.json()
                 sensors = sensors + result["sensors"]
                 hasMoreSensors = result["hasMoreResults"]
@@ -212,7 +264,10 @@ class CybereasonPoller:
                     "requestedType": "MalopProcess",
                     "filters": [],
                     "guidList": [malop_id],
-                    "connectionFeature": {"elementInstanceType": "MalopProcess", "featureName": "suspects"},
+                    "connectionFeature": {
+                        "elementInstanceType": "MalopProcess",
+                        "featureName": "suspects",
+                    },
                 },
                 {"requestedType": "Process", "filters": [], "isResult": True},
             ],
@@ -235,7 +290,9 @@ class CybereasonPoller:
         }
         process_details = {}
         try:
-            res = self.cr_session.post(url=url, json=query, headers=connector._headers, timeout=DEFAULT_REQUEST_TIMEOUT)
+            res = self.cr_session.post(
+                url=url, json=query, headers=connector._headers, timeout=DEFAULT_REQUEST_TIMEOUT
+            )
             process_details = res.json()["data"]["resultIdToElementDataMap"]
         except Exception as e:
             err = connector._get_error_message_from_exception(e)
@@ -252,12 +309,18 @@ class CybereasonPoller:
                     "requestedType": "MalopProcess",
                     "filters": [],
                     "guidList": [malop_id],
-                    "connectionFeature": {"elementInstanceType": "MalopProcess", "featureName": "suspects"},
+                    "connectionFeature": {
+                        "elementInstanceType": "MalopProcess",
+                        "featureName": "suspects",
+                    },
                 },
                 {
                     "requestedType": "Process",
                     "filters": [],
-                    "connectionFeature": {"elementInstanceType": "Process", "featureName": "connections"},
+                    "connectionFeature": {
+                        "elementInstanceType": "Process",
+                        "featureName": "connections",
+                    },
                 },
                 {"requestedType": "Connection", "filters": [], "isResult": True},
             ],
@@ -280,7 +343,9 @@ class CybereasonPoller:
         }
         connection_details = {}
         try:
-            res = self.cr_session.post(url=url, json=query, headers=connector._headers, timeout=DEFAULT_REQUEST_TIMEOUT)
+            res = self.cr_session.post(
+                url=url, json=query, headers=connector._headers, timeout=DEFAULT_REQUEST_TIMEOUT
+            )
             connection_details = res.json()["data"]["resultIdToElementDataMap"]
         except Exception as e:
             err = connector._get_error_message_from_exception(e)
@@ -297,12 +362,18 @@ class CybereasonPoller:
                     "requestedType": "MalopProcess",
                     "filters": [],
                     "guidList": [malop_id],
-                    "connectionFeature": {"elementInstanceType": "MalopProcess", "featureName": "suspects"},
+                    "connectionFeature": {
+                        "elementInstanceType": "MalopProcess",
+                        "featureName": "suspects",
+                    },
                 },
                 {
                     "requestedType": "Process",
                     "filters": [],
-                    "connectionFeature": {"elementInstanceType": "Process", "featureName": "calculatedUser"},
+                    "connectionFeature": {
+                        "elementInstanceType": "Process",
+                        "featureName": "calculatedUser",
+                    },
                 },
                 {"requestedType": "User", "filters": [], "isResult": True},
             ],
@@ -315,7 +386,9 @@ class CybereasonPoller:
         }
         user_details = {}
         try:
-            res = self.cr_session.post(url=url, json=query, headers=connector._headers, timeout=DEFAULT_REQUEST_TIMEOUT)
+            res = self.cr_session.post(
+                url=url, json=query, headers=connector._headers, timeout=DEFAULT_REQUEST_TIMEOUT
+            )
             user_details = res.json()["data"]["resultIdToElementDataMap"]
         except Exception as e:
             err = connector._get_error_message_from_exception(e)
@@ -333,7 +406,9 @@ class CybereasonPoller:
             success = connector.save_container(container)
         else:
             # Container exists, which means this Malop has been ingested before. Update it.
-            success = self._update_container_for_malop_malware(connector, config, existing_container_id, container)
+            success = self._update_container_for_malop_malware(
+                connector, config, existing_container_id, container
+            )
 
         return phantom.APP_SUCCESS if success else phantom.APP_ERROR
 
@@ -362,20 +437,27 @@ class CybereasonPoller:
 
         return existing_container_id
 
-    def _update_container_for_malop_malware(self, connector, config, existing_container_id, container):
+    def _update_container_for_malop_malware(
+        self, connector, config, existing_container_id, container
+    ):
         # First, update the container without updating any artifacts
         try:
-            connector.debug_print("Updating container for Malop id {}".format(container["source_data_identifier"]))
+            connector.debug_print(
+                "Updating container for Malop id {}".format(container["source_data_identifier"])
+            )
             update_json = container.copy()
             del update_json["artifacts"]
             url = f"{connector.get_phantom_base_url()}rest/container/{existing_container_id}"
-            r = requests.post(url, json=update_json, verify=False, timeout=DEFAULT_REQUEST_TIMEOUT)  # nosemgrep
+            # nosemgrep: python.requests.security.disabled-cert-validation.disabled-cert-validation
+            r = requests.post(url, json=update_json, verify=False, timeout=DEFAULT_REQUEST_TIMEOUT)
             resp_json = r.json()
 
             for artifact in container["artifacts"]:
                 self._save_or_update_artifact(connector, config, existing_container_id, artifact)
             if r.status_code != 200 or resp_json.get("failed"):
-                connector.debug_print("Error while updating the container. Error is: ", resp_json.get("failed"))
+                connector.debug_print(
+                    "Error while updating the container. Error is: ", resp_json.get("failed")
+                )
                 return False
         except Exception as e:
             err = connector._get_error_message_from_exception(e)
@@ -385,7 +467,9 @@ class CybereasonPoller:
         return True
 
     def _save_or_update_artifact(self, connector, config, container_id, artifact):
-        existing_artifact = self._get_artifact(connector, config, artifact["source_data_identifier"], container_id)
+        existing_artifact = self._get_artifact(
+            connector, config, artifact["source_data_identifier"], container_id
+        )
         if existing_artifact:
             # We have an existing artifact. Update it.
             artifact["container_id"] = existing_artifact["container"]
@@ -409,7 +493,9 @@ class CybereasonPoller:
             return None
 
         if resp_json.get("count", 0) <= 0:
-            connector.debug_print(f"No artifact matched the source_data_identifier {source_data_identifier} and container id {container_id}")
+            connector.debug_print(
+                f"No artifact matched the source_data_identifier {source_data_identifier} and container id {container_id}"
+            )
             return None
 
         try:
@@ -435,13 +521,23 @@ class CybereasonPoller:
                 url = f"{connector._base_url}/rest/crimes/unified"
                 query = {
                     "templateContext": "OVERVIEW",
-                    "queryPath": [{"requestedType": "MalopProcess", "guidList": ["{}".format(malop["guid"])], "result": True}],
+                    "queryPath": [
+                        {
+                            "requestedType": "MalopProcess",
+                            "guidList": ["{}".format(malop["guid"])],
+                            "result": True,
+                        }
+                    ],
                     "totalResultLimit": max_number_malops,
                     "perGroupLimit": max_number_malops,
                     "perFeatureLimit": max_number_malops,
                 }
-                res = self.cr_session.post(url=url, json=query, headers=connector._headers, timeout=DEFAULT_REQUEST_TIMEOUT)
-                malops_dict[malop["guid"]] = res.json()["data"]["resultIdToElementDataMap"][malop["guid"]]
+                res = self.cr_session.post(
+                    url=url, json=query, headers=connector._headers, timeout=DEFAULT_REQUEST_TIMEOUT
+                )
+                malops_dict[malop["guid"]] = res.json()["data"]["resultIdToElementDataMap"][
+                    malop["guid"]
+                ]
             elif enable_epp_poll:
                 malops_dict[malop["guid"]] = malop
 
@@ -456,8 +552,12 @@ class CybereasonPoller:
         container_json["label"] = config.get("ingest", {}).get("container_label", "")
 
         if malop_data.get("elementValues", False):
-            container_json["name"] = malop_data["elementValues"]["primaryRootCauseElements"]["elementValues"][0]["name"]
-            container_json["artifacts"] = self._get_artifacts_for_malop(connector, malop_id, malop_data)
+            container_json["name"] = malop_data["elementValues"]["primaryRootCauseElements"][
+                "elementValues"
+            ][0]["name"]
+            container_json["artifacts"] = self._get_artifacts_for_malop(
+                connector, malop_id, malop_data
+            )
         else:
             container_json["name"] = malop_data.get("displayName", "")
             container_json["artifacts"] = malop_data.get("machines", [])
@@ -465,18 +565,26 @@ class CybereasonPoller:
 
         if malop_data.get("simpleValues", False):
             decision_feature = malop_data["simpleValues"]["decisionFeature"]["values"][0]
-            container_json["description"] = self._get_decision_feature_translation(connector, decision_feature)
+            container_json["description"] = self._get_decision_feature_translation(
+                connector, decision_feature
+            )
             status_map = self._get_status_map_malop()
-            container_json["status"] = status_map.get(malop_data["simpleValues"]["managementStatus"]["values"][0], "New")
+            container_json["status"] = status_map.get(
+                malop_data["simpleValues"]["managementStatus"]["values"][0], "New"
+            )
             (_, decision_feature_key) = self._get_decision_feature_details(decision_feature)
             severity_map = self._get_severity_map_malop(connector, config)
             container_json["severity"] = severity_map.get(decision_feature_key, "High")
-            container_json["start_time"] = self._phtimestamp_from_crtimestamp(malop_data["simpleValues"]["malopStartTime"]["values"][0])
+            container_json["start_time"] = self._phtimestamp_from_crtimestamp(
+                malop_data["simpleValues"]["malopStartTime"]["values"][0]
+            )
         else:
             container_json["description"] = "None"
             container_json["status"] = malop_data["status"]
             container_json["severity"] = malop_data["severity"]
-            container_json["start_time"] = self._phtimestamp_from_crtimestamp(malop_data["creationTime"])
+            container_json["start_time"] = self._phtimestamp_from_crtimestamp(
+                malop_data["creationTime"]
+            )
 
         return container_json
 
@@ -485,11 +593,15 @@ class CybereasonPoller:
         artifacts = []
         artifacts = artifacts + self._get_affected_machines_artifacts(connector, malop_data)
         artifacts = artifacts + self._get_affected_users_artifacts(connector, malop_id)
-        artifacts = artifacts + self._get_suspicious_processes_artifacts(connector, malop_id, malop_data)
+        artifacts = artifacts + self._get_suspicious_processes_artifacts(
+            connector, malop_id, malop_data
+        )
         artifacts = artifacts + self._get_connection_artifacts(connector, malop_id)
         artifacts = artifacts + self._get_comments_artifacts(connector, malop_id)
         artifacts = artifacts + self._get_link_to_cr_artifacts(connector, malop_id)
-        artifacts = artifacts + self._get_last_updated_time_artifact(connector, malop_id, malop_data)
+        artifacts = artifacts + self._get_last_updated_time_artifact(
+            connector, malop_id, malop_data
+        )
         self._add_cef_types_to_artifacts(artifacts)
         return artifacts
 
@@ -516,7 +628,9 @@ class CybereasonPoller:
                 cef["internalIpAddress"] = matching_sensor["internalIpAddress"]
                 affected_machine_artifact["cef"] = cef
             else:
-                connector.debug_print("Unable to get sensor details for machine {}".format(machine["name"]))
+                connector.debug_print(
+                    "Unable to get sensor details for machine {}".format(machine["name"])
+                )
             artifacts.append(affected_machine_artifact)
         return artifacts
 
@@ -529,7 +643,9 @@ class CybereasonPoller:
             is_admin_map = {"true": "Admin", "false": "Non-Admin"}
             self._add_simple_value_if_exists(cef, "userType", user_details, "isAdmin", is_admin_map)
             self._add_simple_value_if_exists(cef, "privileges", user_details, "privileges")
-            self._add_simple_value_if_exists(cef, "passwordAgeDays", user_details, "passwordAgeDays")
+            self._add_simple_value_if_exists(
+                cef, "passwordAgeDays", user_details, "passwordAgeDays"
+            )
 
             affected_user_artifact = {
                 "source_data_identifier": user_details["guidString"],
@@ -552,14 +668,30 @@ class CybereasonPoller:
         for _, process_details in all_process_details.items():
             cef = {}
             is_signed_map = {"true": "Signed", "false": "Unsigned"}
-            self._add_simple_value_if_exists(cef, "fileHashSha1", process_details, "imageFile.sha1String")
-            self._add_simple_value_if_exists(cef, "fileHashMD5", process_details, "imageFile.md5String")
-            self._add_simple_value_if_exists(cef, "signingStatus", process_details, "imageFile.isSigned", is_signed_map)
-            self._add_simple_value_if_exists(cef, "productName", process_details, "imageFile.productName")
-            self._add_element_value_if_exists(cef, "ownerMachineName", process_details, "ownerMachine", "name")
-            self._add_element_value_if_exists(cef, "ownerMachineGuid", process_details, "ownerMachine", "guid")
-            self._add_element_value_if_exists(cef, "calculatedUserName", process_details, "calculatedUser", "name")
-            self._add_element_value_if_exists(cef, "calculatedUserGuid", process_details, "calculatedUser", "guid")
+            self._add_simple_value_if_exists(
+                cef, "fileHashSha1", process_details, "imageFile.sha1String"
+            )
+            self._add_simple_value_if_exists(
+                cef, "fileHashMD5", process_details, "imageFile.md5String"
+            )
+            self._add_simple_value_if_exists(
+                cef, "signingStatus", process_details, "imageFile.isSigned", is_signed_map
+            )
+            self._add_simple_value_if_exists(
+                cef, "productName", process_details, "imageFile.productName"
+            )
+            self._add_element_value_if_exists(
+                cef, "ownerMachineName", process_details, "ownerMachine", "name"
+            )
+            self._add_element_value_if_exists(
+                cef, "ownerMachineGuid", process_details, "ownerMachine", "guid"
+            )
+            self._add_element_value_if_exists(
+                cef, "calculatedUserName", process_details, "calculatedUser", "name"
+            )
+            self._add_element_value_if_exists(
+                cef, "calculatedUserGuid", process_details, "calculatedUser", "guid"
+            )
             self._add_simple_value_if_exists(cef, "commandLine", process_details, "commandLine")
             self._add_simple_value_if_exists(cef, "creationTime", process_details, "creationTime")
 
@@ -579,27 +711,51 @@ class CybereasonPoller:
         connector.debug_print("Building connection artifacts")
         artifacts = []
 
-        for _, connection_details in self._get_connection_details_for_malop(connector, malop_id).items():
+        for _, connection_details in self._get_connection_details_for_malop(
+            connector, malop_id
+        ).items():
             cef = {}
             connection_type_map = {"true": "External", "false": "Internal"}
             connection_direction_map = {"true": "Incoming", "false": "Outgoing"}
             connection_process_map = {"true": "Live", "false": "Dead"}
 
-            self._add_simple_value_if_exists(cef, "transportProtocol", connection_details, "transportProtocol")
+            self._add_simple_value_if_exists(
+                cef, "transportProtocol", connection_details, "transportProtocol"
+            )
             self._add_simple_value_if_exists(cef, "portType", connection_details, "portType")
-            self._add_simple_value_if_exists(cef, "portDescription", connection_details, "portDescription")
+            self._add_simple_value_if_exists(
+                cef, "portDescription", connection_details, "portDescription"
+            )
             self._add_simple_value_if_exists(cef, "localPort", connection_details, "localPort")
             self._add_simple_value_if_exists(cef, "remotePort", connection_details, "remotePort")
             self._add_simple_value_if_exists(cef, "state", connection_details, "state")
-            self._add_simple_value_if_exists(cef, "receivedBytesCount", connection_details, "receivedBytesCount")
-            self._add_simple_value_if_exists(cef, "transmittedBytesCount", connection_details, "transmittedBytesCount")
-            self._add_simple_value_if_exists(cef, "remoteAddressCountryName", connection_details, "remoteAddressCountryName")
-            self._add_simple_value_if_exists(cef, "connectionType", connection_details, "isExternalConnection", connection_type_map)
-            self._add_simple_value_if_exists(cef, "direction", connection_details, "isIncoming", connection_direction_map)
-            self._add_simple_value_if_exists(cef, "connectionStatus", connection_details, "isLiveProcess", connection_process_map)
+            self._add_simple_value_if_exists(
+                cef, "receivedBytesCount", connection_details, "receivedBytesCount"
+            )
+            self._add_simple_value_if_exists(
+                cef, "transmittedBytesCount", connection_details, "transmittedBytesCount"
+            )
+            self._add_simple_value_if_exists(
+                cef, "remoteAddressCountryName", connection_details, "remoteAddressCountryName"
+            )
+            self._add_simple_value_if_exists(
+                cef,
+                "connectionType",
+                connection_details,
+                "isExternalConnection",
+                connection_type_map,
+            )
+            self._add_simple_value_if_exists(
+                cef, "direction", connection_details, "isIncoming", connection_direction_map
+            )
+            self._add_simple_value_if_exists(
+                cef, "connectionStatus", connection_details, "isLiveProcess", connection_process_map
+            )
 
             # Add remote connection details
-            for remote_connection in connection_details["elementValues"]["remoteAddress"]["elementValues"]:
+            for remote_connection in connection_details["elementValues"]["remoteAddress"][
+                "elementValues"
+            ]:
                 if remote_connection["elementType"] == "IpAddress":
                     cef["destinationAddress"] = remote_connection["name"]
 
@@ -623,9 +779,13 @@ class CybereasonPoller:
             else:
                 cef[cef_key] = transform.get(raw_value, "Undefined")
 
-    def _add_element_value_if_exists(self, cef, cef_key, obj, element_value_key1, element_value_key2):
+    def _add_element_value_if_exists(
+        self, cef, cef_key, obj, element_value_key1, element_value_key2
+    ):
         if obj["elementValues"].get(element_value_key1):
-            cef[cef_key] = obj["elementValues"][element_value_key1]["elementValues"][0][element_value_key2]
+            cef[cef_key] = obj["elementValues"][element_value_key1]["elementValues"][0][
+                element_value_key2
+            ]
 
     def _get_comments_artifacts(self, connector, malop_id):
         connector.debug_print("Building comments artifacts")
@@ -633,7 +793,9 @@ class CybereasonPoller:
         url = f"{connector._base_url}/rest/crimes/get-comments"
         query = malop_id
         try:
-            res = self.cr_session.post(url=url, data=query, headers=connector._headers, timeout=DEFAULT_REQUEST_TIMEOUT)
+            res = self.cr_session.post(
+                url=url, data=query, headers=connector._headers, timeout=DEFAULT_REQUEST_TIMEOUT
+            )
             comments = res.json()
             for comment in comments:
                 cef = {"message": comment["message"], "timestamp": comment["timestamp"]}
@@ -657,7 +819,9 @@ class CybereasonPoller:
         artifacts = []
         url = "{}/#/malop/{}".format(connector._base_url.rstrip("/"), malop_id)
         link_artifact = {
-            "source_data_identifier": hashlib.sha1(url.encode()).hexdigest(),  # nosemgrep # Just using the URL does not work for some reason
+            # Just using the URL does not work for some reason
+            # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1
+            "source_data_identifier": hashlib.sha1(url.encode()).hexdigest(),
             "name": url,
             "description": "Link to view the Malop in the Cybereason console",
             "type": "malop_link",
@@ -695,35 +859,51 @@ class CybereasonPoller:
         offset = 0
         max_malwares_in_each_fetch = min(1000, max_number_malware)
         while has_more_malware and len(malwares_array) < max_number_malware:
-            res = self._get_malware_with_offset(connector, malware_millisec_since_last_poll, max_malwares_in_each_fetch, offset)
+            res = self._get_malware_with_offset(
+                connector, malware_millisec_since_last_poll, max_malwares_in_each_fetch, offset
+            )
             malware_result = res.json()
             malwares_array = malwares_array + malware_result["data"]["malwares"]
             offset = offset + 1
             has_more_malware = malware_result["data"]["hasMoreResults"]
         return malwares_array
 
-    def _get_malware_with_offset(self, connector, malware_millisec_since_last_poll, max_malwares_in_each_fetch, offset):
+    def _get_malware_with_offset(
+        self, connector, malware_millisec_since_last_poll, max_malwares_in_each_fetch, offset
+    ):
         url = f"{connector._base_url}/rest/malware/query"
         query = {
-            "filters": [{"fieldName": "timestamp", "operator": "FromTimeOp", "values": [malware_millisec_since_last_poll]}],
+            "filters": [
+                {
+                    "fieldName": "timestamp",
+                    "operator": "FromTimeOp",
+                    "values": [malware_millisec_since_last_poll],
+                }
+            ],
             "sortingFieldName": "timestamp",
             "sortDirection": "ASC",
             "limit": max_malwares_in_each_fetch,
             "offset": offset,
         }
-        return self.cr_session.post(url=url, json=query, headers=connector._headers, verify=connector._verify_server_cert)
+        return self.cr_session.post(
+            url=url, json=query, headers=connector._headers, verify=connector._verify_server_cert
+        )
 
     def _ingest_malware(self, connector, config, malware):
         success = phantom.APP_ERROR
         container = self._get_container_dict_for_malware(connector, config, malware)
-        existing_container_id = self._does_container_exist_for_malop_malware(connector, "{}_{}".format(malware["guid"], malware["timestamp"]))
+        existing_container_id = self._does_container_exist_for_malop_malware(
+            connector, "{}_{}".format(malware["guid"], malware["timestamp"])
+        )
         if not existing_container_id:
             # Container does not exist. Go ahead and save it
             connector.debug_print("Saving container for Malware with id {}".format(malware["guid"]))
             success = connector.save_container(container)
         else:
             # Container exists, which means this Malop has been ingested before. Update it.
-            success = self._update_container_for_malop_malware(connector, config, existing_container_id, container)
+            success = self._update_container_for_malop_malware(
+                connector, config, existing_container_id, container
+            )
         return phantom.APP_SUCCESS if success else phantom.APP_ERROR
 
     def _get_container_dict_for_malware(self, connector, config, malware):
@@ -731,16 +911,22 @@ class CybereasonPoller:
 
         # Build the container JSON
         container_json = {}
-        container_json["name"] = "{}: {}".format(self._get_malware_type_map().get(malware["type"], malware["type"]), malware["name"])
+        container_json["name"] = "{}: {}".format(
+            self._get_malware_type_map().get(malware["type"], malware["type"]), malware["name"]
+        )
         container_json["data"] = malware
         container_json["description"] = malware["name"]
-        container_json["source_data_identifier"] = "{}_{}".format(malware["guid"], malware["timestamp"])
+        container_json["source_data_identifier"] = "{}_{}".format(
+            malware["guid"], malware["timestamp"]
+        )
         container_json["label"] = config.get("ingest", {}).get("container_label")
         status_map = self._get_status_map_malware()
         container_json["status"] = status_map.get(malware["status"], "New")
         container_json["start_time"] = self._phtimestamp_from_crtimestamp(malware["timestamp"])
         container_json["severity"] = config.get("malware_severity", "High")
-        container_json["artifacts"] = [self._get_affected_host_artifact_for_malware(connector, malware)]
+        container_json["artifacts"] = [
+            self._get_affected_host_artifact_for_malware(connector, malware)
+        ]
 
         return container_json
 
@@ -759,7 +945,14 @@ class CybereasonPoller:
         return affected_machine_artifact
 
     def _get_status_map_malop(self):
-        return {"TODO": "New", "UNREAD": "New", "OPEN": "Open", "CLOSED": "Closed", "FP": "Closed", "REOPEN": "Closed"}
+        return {
+            "TODO": "New",
+            "UNREAD": "New",
+            "OPEN": "Open",
+            "CLOSED": "Closed",
+            "FP": "Closed",
+            "REOPEN": "Closed",
+        }
 
     def _get_status_map_malware(self):
         return {"Unremediated": "New", "Detected": "New", "Remediated": "Closed"}
@@ -808,7 +1001,9 @@ class CybereasonPoller:
             severity_map.update(overriden_severity_map)
         except Exception as e:
             err = connector._get_error_message_from_exception(e)
-            connector.save_progress("Error when merging updated severity map. Proceeding with default map")
+            connector.save_progress(
+                "Error when merging updated severity map. Proceeding with default map"
+            )
             connector.save_progress(err)
 
         return severity_map
@@ -830,5 +1025,9 @@ class CybereasonPoller:
     # Converts timestamps from Cybereason API
     # (e.g. string "1585270873770") to SOAR/ISO 8601 format (e.g. 2020-03-27T01:01:13.770Z)
     def _phtimestamp_from_crtimestamp(self, cybereason_timestamp):
-        timestamp = datetime.datetime.fromtimestamp(int(cybereason_timestamp) / 1000.0)  # Timestamp is in epoch-milliseconds
-        return timestamp.isoformat()[:-3] + "Z"  # Remove the microsecond accuracy, add "Z" for UTC timezone
+        timestamp = datetime.datetime.fromtimestamp(
+            int(cybereason_timestamp) / 1000.0
+        )  # Timestamp is in epoch-milliseconds
+        return (
+            timestamp.isoformat()[:-3] + "Z"
+        )  # Remove the microsecond accuracy, add "Z" for UTC timezone

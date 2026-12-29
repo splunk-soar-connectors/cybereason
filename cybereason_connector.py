@@ -70,7 +70,11 @@ class CybereasonConnector(BaseConnector):
 
     @classmethod
     def _validate_remediation_path_segment(cls, action_result, name, value):
-        if not isinstance(value, str) or value in {".", ".."} or not cls.REMEDIATION_PATH_SEGMENT_PATTERN.fullmatch(value):
+        if (
+            not isinstance(value, str)
+            or value in {".", ".."}
+            or not cls.REMEDIATION_PATH_SEGMENT_PATTERN.fullmatch(value)
+        ):
             return action_result.set_status(
                 phantom.APP_ERROR,
                 f"{name} must start with an alphanumeric character and contain only letters, digits, '.', '_', '@', '+', or '-'",
@@ -136,14 +140,20 @@ class CybereasonConnector(BaseConnector):
         if parameter is not None:
             try:
                 if not float(parameter).is_integer():
-                    return action_result.set_status(phantom.APP_ERROR, INVALID_INTEGER_ERROR_MESSAGE.format(key)), None
+                    return action_result.set_status(
+                        phantom.APP_ERROR, INVALID_INTEGER_ERROR_MESSAGE.format(key)
+                    ), None
 
                 parameter = int(parameter)
             except:
-                return action_result.set_status(phantom.APP_ERROR, INVALID_INTEGER_ERROR_MESSAGE.format(key)), None
+                return action_result.set_status(
+                    phantom.APP_ERROR, INVALID_INTEGER_ERROR_MESSAGE.format(key)
+                ), None
 
             if parameter < 0:
-                return action_result.set_status(phantom.APP_ERROR, INVALID_NON_NEGATIVE_INTEGER_ERROR_MESSAGE.format(key)), None
+                return action_result.set_status(
+                    phantom.APP_ERROR, INVALID_NON_NEGATIVE_INTEGER_ERROR_MESSAGE.format(key)
+                ), None
 
         return phantom.APP_SUCCESS, parameter
 
@@ -157,11 +167,19 @@ class CybereasonConnector(BaseConnector):
         cookies = cr_session.get_session_cookies()
         if cookies.get("JSESSIONID"):
             # We have a session id cookie, so the authentication succeeded
-            self.save_progress("Successfully connected to the Cybereason console and verified session cookie")
-            return action_result.set_status(phantom.APP_SUCCESS, "Successfully connected to the Cybereason console and verified session cookie")
+            self.save_progress(
+                "Successfully connected to the Cybereason console and verified session cookie"
+            )
+            return action_result.set_status(
+                phantom.APP_SUCCESS,
+                "Successfully connected to the Cybereason console and verified session cookie",
+            )
         else:
             self.debug_print("Failure to verify session cookie.")
-            return action_result.set_status(phantom.APP_ERROR, "Connectivity failed. Unable to get session cookie from Cybereason console")
+            return action_result.set_status(
+                phantom.APP_ERROR,
+                "Connectivity failed. Unable to get session cookie from Cybereason console",
+            )
 
     def _get_delete_registry_key_body(self, cr_session, malop_id, machine_name, action_result):
         query = {
@@ -170,7 +188,10 @@ class CybereasonConnector(BaseConnector):
                     "requestedType": "MalopProcess",
                     "filters": [],
                     "guidList": [malop_id],
-                    "connectionFeature": {"elementInstanceType": "MalopProcess", "featureName": "suspects"},
+                    "connectionFeature": {
+                        "elementInstanceType": "MalopProcess",
+                        "featureName": "suspects",
+                    },
                 },
                 {"requestedType": "Process", "filter": [], "isResult": True},
             ],
@@ -192,10 +213,13 @@ class CybereasonConnector(BaseConnector):
         target_ids_added = set()
         for _, process_data in results["data"]["resultIdToElementDataMap"].items():
             if process_data["elementValues"].get("hasAutorunEvidence"):
-                target_id = process_data["elementValues"]["hasAutorunEvidence"]["elementValues"][0]["guid"]
+                target_id = process_data["elementValues"]["hasAutorunEvidence"]["elementValues"][0][
+                    "guid"
+                ]
                 matching_machines = list(
                     filter(
-                        lambda machine: machine["name"].lower() == machine_name, process_data["elementValues"]["ownerMachine"]["elementValues"]
+                        lambda machine: machine["name"].lower() == machine_name,
+                        process_data["elementValues"]["ownerMachine"]["elementValues"],
                     )
                 )
                 if len(matching_machines) > 0:
@@ -203,7 +227,9 @@ class CybereasonConnector(BaseConnector):
                     if not remediate_body["actionsByMachine"].get(machine_id):
                         remediate_body["actionsByMachine"][machine_id] = []
                     if target_id not in target_ids_added:
-                        remediate_body["actionsByMachine"][machine_id].append({"targetId": target_id, "actionType": "DELETE_REGISTRY_KEY"})
+                        remediate_body["actionsByMachine"][machine_id].append(
+                            {"targetId": target_id, "actionType": "DELETE_REGISTRY_KEY"}
+                        )
                         target_ids_added.add(target_id)
 
         return RetVal(phantom.APP_SUCCESS, remediate_body)
@@ -220,19 +246,28 @@ class CybereasonConnector(BaseConnector):
         # Get the remediation target
         cr_session = CybereasonSession(self).get_session()
         try:
-            ret_val, remediate_body = self._get_delete_registry_key_body(cr_session, malop_id, machine_name, action_result)
+            ret_val, remediate_body = self._get_delete_registry_key_body(
+                cr_session, malop_id, machine_name, action_result
+            )
             if phantom.is_fail(ret_val):
                 return action_result.get_status()
 
             # Make the call to remediate the action
-            res = cr_session.post(f"{self._base_url}/rest/remediate", json=remediate_body, headers=self._headers)
+            res = cr_session.post(
+                f"{self._base_url}/rest/remediate", json=remediate_body, headers=self._headers
+            )
 
             if res.status_code < 200 or res.status_code >= 399:
                 self._process_response(res, action_result)
                 return action_result.get_status()
 
             result = res.json()
-            action_result.add_data({"remediation_id": result["remediationId"], "initiating_user": result["initiatingUser"]})
+            action_result.add_data(
+                {
+                    "remediation_id": result["remediationId"],
+                    "initiating_user": result["initiatingUser"],
+                }
+            )
         except Exception as e:
             error = self._get_error_message_from_exception(e)
             self.debug_print(f"Error occurred: {error}")
@@ -258,12 +293,18 @@ class CybereasonConnector(BaseConnector):
                         "requestedType": "MalopProcess",
                         "filters": [],
                         "guidList": [malop_id],
-                        "connectionFeature": {"elementInstanceType": "MalopProcess", "featureName": "suspects"},
+                        "connectionFeature": {
+                            "elementInstanceType": "MalopProcess",
+                            "featureName": "suspects",
+                        },
                     },
                     {
                         "requestedType": "Process",
                         "filters": [],
-                        "connectionFeature": {"elementInstanceType": "Process", "featureName": "ownerMachine"},
+                        "connectionFeature": {
+                            "elementInstanceType": "Process",
+                            "featureName": "ownerMachine",
+                        },
                     },
                     {"requestedType": "Machine", "filters": [], "isResult": True},
                 ],
@@ -287,8 +328,12 @@ class CybereasonConnector(BaseConnector):
                 action_result.add_data(
                     {
                         "machine_id": machine_id,
-                        "machine_name": machine_details["simpleValues"]["elementDisplayName"]["values"][0],
-                        "status": "Online" if machine_details["simpleValues"]["isConnected"]["values"][0] == "true" else "Offline",
+                        "machine_name": machine_details["simpleValues"]["elementDisplayName"][
+                            "values"
+                        ][0],
+                        "status": "Online"
+                        if machine_details["simpleValues"]["isConnected"]["values"][0] == "true"
+                        else "Offline",
                     }
                 )
         except Exception as e:
@@ -328,7 +373,9 @@ class CybereasonConnector(BaseConnector):
             error = self._get_error_message_from_exception(e)
             return action_result.set_status(phantom.APP_ERROR, f"Error occurred. {error}")
 
-        return action_result.set_status(phantom.APP_SUCCESS, "Add malop comment action executed successfully")
+        return action_result.set_status(
+            phantom.APP_SUCCESS, "Add malop comment action executed successfully"
+        )
 
     def _handle_update_malop_status(self, param):
         self.save_progress(f"In action handler for: {self.get_action_identifier()}")
@@ -342,7 +389,10 @@ class CybereasonConnector(BaseConnector):
         cybereason_status = SOAR_TO_CYBEREASON_STATUS.get(soar_status)
         if not cybereason_status:
             self.save_progress("Invalid status selected")
-            return action_result.set_status(phantom.APP_ERROR, "Invalid status. Please provide a valid value in the 'status' action parameter")
+            return action_result.set_status(
+                phantom.APP_ERROR,
+                "Invalid status. Please provide a valid value in the 'status' action parameter",
+            )
 
         try:
             cr_session = CybereasonSession(self).get_session()
@@ -360,7 +410,9 @@ class CybereasonConnector(BaseConnector):
             error = self._get_error_message_from_exception(e)
             return action_result.set_status(phantom.APP_ERROR, f"Error occurred. {error}")
 
-        return action_result.set_status(phantom.APP_SUCCESS, "Update malop status action executed successfully")
+        return action_result.set_status(
+            phantom.APP_SUCCESS, "Update malop status action executed successfully"
+        )
 
     def _handle_isolate_machine(self, param):
         self.save_progress(f"In action handler for: {self.get_action_identifier()}")
@@ -454,7 +506,9 @@ class CybereasonConnector(BaseConnector):
             if res.status_code < 200 or res.status_code >= 399:
                 self._process_response(res, action_result)
                 return action_result.get_status()
-            action_result.add_data({"response_code_from_server": res.status_code, "response_from_server": res.json()})
+            action_result.add_data(
+                {"response_code_from_server": res.status_code, "response_from_server": res.json()}
+            )
         except Exception as e:
             error = self._get_error_message_from_exception(e)
             return action_result.set_status(phantom.APP_ERROR, f"Error occurred. {error}")
@@ -491,7 +545,9 @@ class CybereasonConnector(BaseConnector):
             if res.status_code < 200 or res.status_code >= 399:
                 self._process_response(res, action_result)
                 return action_result.get_status()
-            action_result.add_data({"response_code_from_server": res.status_code, "response_from_server": res.json()})
+            action_result.add_data(
+                {"response_code_from_server": res.status_code, "response_from_server": res.json()}
+            )
         except Exception as e:
             error = self._get_error_message_from_exception(e)
             return action_result.set_status(phantom.APP_ERROR, f"Error occurred. {error}")
@@ -515,7 +571,9 @@ class CybereasonConnector(BaseConnector):
             query = {
                 "malopId": malop_id,
                 "initiatorUserName": remediation_user,
-                "actionsByMachine": {machine_id: [{"targetId": process_id, "actionType": "KILL_PROCESS"}]},
+                "actionsByMachine": {
+                    machine_id: [{"targetId": process_id, "actionType": "KILL_PROCESS"}]
+                },
             }
             res = cr_session.post(url, json=query, headers=self._headers)
 
@@ -525,7 +583,12 @@ class CybereasonConnector(BaseConnector):
 
             result = res.json()
             if len(result["statusLog"]) > 0:
-                action_result.add_data({"remediation_id": result["remediationId"], "remediation_status": result["statusLog"][0]["status"]})
+                action_result.add_data(
+                    {
+                        "remediation_id": result["remediationId"],
+                        "remediation_status": result["statusLog"][0]["status"],
+                    }
+                )
         except Exception as e:
             error = self._get_error_message_from_exception(e)
             self.debug_print(error)
@@ -555,10 +618,16 @@ class CybereasonConnector(BaseConnector):
 
         try:
             cr_session = CybereasonSession(self).get_session()
-            encoded_path = "/".join(quote(value, safe="") for value in (remediation_user, malop_id, remediation_id))
+            encoded_path = "/".join(
+                quote(value, safe="") for value in (remediation_user, malop_id, remediation_id)
+            )
             endpoint_path = f"/rest/remediate/progress/{encoded_path}"
-            if posixpath.normpath(endpoint_path) != endpoint_path or not endpoint_path.startswith("/rest/remediate/progress/"):
-                return action_result.set_status(phantom.APP_ERROR, "Invalid remediation status path")
+            if posixpath.normpath(endpoint_path) != endpoint_path or not endpoint_path.startswith(
+                "/rest/remediate/progress/"
+            ):
+                return action_result.set_status(
+                    phantom.APP_ERROR, "Invalid remediation status path"
+                )
             url = f"{self._base_url}{endpoint_path}"
             res = cr_session.get(url)
 
@@ -572,7 +641,9 @@ class CybereasonConnector(BaseConnector):
             action_result.add_data(
                 {
                     "remediation_status": result["statusLog"][status_log_length - 1]["status"],
-                    "remediation_message": error_obj.get("message", "Unknown error") if error_obj is not None else "No error message",
+                    "remediation_message": error_obj.get("message", "Unknown error")
+                    if error_obj is not None
+                    else "No error message",
                 }
             )
         except requests.exceptions.ConnectionError:
@@ -595,7 +666,10 @@ class CybereasonConnector(BaseConnector):
         reputation_item = self._get_string_param(param.get("reputation_item_hash"))
         custom_reputation = param.get("custom_reputation")
         if custom_reputation not in CUSTOM_REPUTATION_LIST:
-            return action_result.set_status(phantom.APP_ERROR, "Please provide a valid value for the 'custom_reputation' action parameter")
+            return action_result.set_status(
+                phantom.APP_ERROR,
+                "Please provide a valid value for the 'custom_reputation' action parameter",
+            )
 
         try:
             cr_session = CybereasonSession(self).get_session()
@@ -603,9 +677,27 @@ class CybereasonConnector(BaseConnector):
             url = f"{self._base_url}/rest/classification/update"
             self.save_progress(f"Set reputation URL: {url}")
             if custom_reputation == "remove":
-                reputation = json.dumps([{"keys": [reputation_item], "maliciousType": None, "prevent": False, "remove": True}])
+                reputation = json.dumps(
+                    [
+                        {
+                            "keys": [reputation_item],
+                            "maliciousType": None,
+                            "prevent": False,
+                            "remove": True,
+                        }
+                    ]
+                )
             else:
-                reputation = json.dumps([{"keys": [reputation_item], "maliciousType": custom_reputation, "prevent": False, "remove": False}])
+                reputation = json.dumps(
+                    [
+                        {
+                            "keys": [reputation_item],
+                            "maliciousType": custom_reputation,
+                            "prevent": False,
+                            "remove": False,
+                        }
+                    ]
+                )
 
             res = cr_session.post(url, data=reputation, headers=self._headers)
             if res.status_code < 200 or res.status_code >= 399:
@@ -617,7 +709,9 @@ class CybereasonConnector(BaseConnector):
             error = self._get_error_message_from_exception(e)
             return action_result.set_status(phantom.APP_ERROR, f"Error occurred. {error}")
 
-        return action_result.set_status(phantom.APP_SUCCESS, "Set reputation action executed successfully")
+        return action_result.set_status(
+            phantom.APP_SUCCESS, "Set reputation action executed successfully"
+        )
 
     def _get_malop_sensor_ids(self, malop_id, action_result):
         sensor_ids = []
@@ -632,12 +726,18 @@ class CybereasonConnector(BaseConnector):
                         "requestedType": "MalopProcess",
                         "filters": [],
                         "guidList": [malop_id],
-                        "connectionFeature": {"elementInstanceType": "MalopProcess", "featureName": "suspects"},
+                        "connectionFeature": {
+                            "elementInstanceType": "MalopProcess",
+                            "featureName": "suspects",
+                        },
                     },
                     {
                         "requestedType": "Process",
                         "filters": [],
-                        "connectionFeature": {"elementInstanceType": "Process", "featureName": "ownerMachine"},
+                        "connectionFeature": {
+                            "elementInstanceType": "Process",
+                            "featureName": "ownerMachine",
+                        },
                     },
                     {"requestedType": "Machine", "filters": [], "isResult": True},
                 ],
@@ -662,25 +762,38 @@ class CybereasonConnector(BaseConnector):
         except Exception as e:
             error = self._get_error_message_from_exception(e)
             self.save_progress(error)
-            return RetVal(action_result.set_status(phantom.APP_ERROR, f"Error occurred. {error}"), None)
+            return RetVal(
+                action_result.set_status(phantom.APP_ERROR, f"Error occurred. {error}"), None
+            )
 
         return RetVal(action_result.set_status(phantom.APP_SUCCESS), sensor_ids)
 
     def _get_machine_sensor_ids(self, machine_name_or_ip, action_result):
         sensor_ids = []
         try:
-            ret_val, sensors_by_name = self._get_pylumid_by_machine_name(machine_name_or_ip, action_result)
+            ret_val, sensors_by_name = self._get_pylumid_by_machine_name(
+                machine_name_or_ip, action_result
+            )
             if not (phantom.is_fail(ret_val) or len(sensors_by_name) == 0):
                 sensor_ids.extend(sensors_by_name)
 
-            ret_val, sensors_by_ip = self._get_pylumid_by_machine_ip(machine_name_or_ip, action_result)
+            ret_val, sensors_by_ip = self._get_pylumid_by_machine_ip(
+                machine_name_or_ip, action_result
+            )
             if not (phantom.is_fail(ret_val) or len(sensors_by_ip) == 0):
                 sensor_ids.extend(sensors_by_ip)
-            action_result.add_data({"sensor_ids_by_machine_ip": sensors_by_ip, "sensor_ids_by_machine_name": sensors_by_name})
+            action_result.add_data(
+                {
+                    "sensor_ids_by_machine_ip": sensors_by_ip,
+                    "sensor_ids_by_machine_name": sensors_by_name,
+                }
+            )
         except Exception as e:
             error = self._get_error_message_from_exception(e)
             self.save_progress(error)
-            return RetVal(action_result.set_status(phantom.APP_ERROR, f"Error occurred. {error}"), [])
+            return RetVal(
+                action_result.set_status(phantom.APP_ERROR, f"Error occurred. {error}"), []
+            )
 
         return RetVal(action_result.set_status(phantom.APP_SUCCESS), sensor_ids)
 
@@ -691,7 +804,13 @@ class CybereasonConnector(BaseConnector):
 
             url = f"{self._base_url}/rest/sensors/query"
             self.save_progress(f"Sensors query URL: {url}")
-            query_path = {"limit": 1000, "offset": 0, "filters": [{"fieldName": "machineName", "operator": "Equals", "values": [machine_name]}]}
+            query_path = {
+                "limit": 1000,
+                "offset": 0,
+                "filters": [
+                    {"fieldName": "machineName", "operator": "Equals", "values": [machine_name]}
+                ],
+            }
             self.save_progress(f"Calling {url} with query {query_path!s}")
             res = cr_session.post(url, json=query_path, headers=self._headers)
             if res.status_code < 200 or res.status_code >= 399:
@@ -707,7 +826,9 @@ class CybereasonConnector(BaseConnector):
         except Exception as e:
             error = self._get_error_message_from_exception(e)
             self.save_progress(error)
-            return RetVal(action_result.set_status(phantom.APP_ERROR, f"Error occurred. {error}"), [])
+            return RetVal(
+                action_result.set_status(phantom.APP_ERROR, f"Error occurred. {error}"), []
+            )
 
         return RetVal(action_result.set_status(phantom.APP_SUCCESS), sensor_ids)
 
@@ -721,7 +842,9 @@ class CybereasonConnector(BaseConnector):
             query_path = {
                 "limit": 1000,
                 "offset": 0,
-                "filters": [{"fieldName": "externalIpAddress", "operator": "Equals", "values": [machine_ip]}],
+                "filters": [
+                    {"fieldName": "externalIpAddress", "operator": "Equals", "values": [machine_ip]}
+                ],
             }
             self.save_progress(f"Calling {url} with query {query_path!s}")
             res = cr_session.post(url, json=query_path, headers=self._headers)
@@ -739,7 +862,9 @@ class CybereasonConnector(BaseConnector):
         except Exception as e:
             error = self._get_error_message_from_exception(e)
             self.save_progress(error)
-            return RetVal(action_result.set_status(phantom.APP_ERROR, f"Error occurred. {error}"), [])
+            return RetVal(
+                action_result.set_status(phantom.APP_ERROR, f"Error occurred. {error}"), []
+            )
 
         return RetVal(action_result.set_status(phantom.APP_SUCCESS), sensor_ids)
 
@@ -766,11 +891,22 @@ class CybereasonConnector(BaseConnector):
                 pylum_ids.extend(filter_arr)
             else:
                 pylum_ids.append(pylum_id)
-            query = json.dumps({"filters": [{"fieldName": "pylumId", "operator": "ContainsIgnoreCase", "values": pylum_ids}]})
+            query = json.dumps(
+                {
+                    "filters": [
+                        {
+                            "fieldName": "pylumId",
+                            "operator": "ContainsIgnoreCase",
+                            "values": pylum_ids,
+                        }
+                    ]
+                }
+            )
             res = cr_session.post(url, data=query, headers=self._headers)
             if res.status_code == 204:
                 return action_result.set_status(
-                    phantom.APP_ERROR, "Status Code:204. The sensor names are incorrect or the filters are not valid"
+                    phantom.APP_ERROR,
+                    "Status Code:204. The sensor names are incorrect or the filters are not valid",
                 )
             if res.status_code < 200 or res.status_code >= 399:
                 self._process_response(res, action_result)
@@ -786,7 +922,9 @@ class CybereasonConnector(BaseConnector):
             error = self._get_error_message_from_exception(e)
             return action_result.set_status(phantom.APP_ERROR, f"Error occurred. {error}")
 
-        return action_result.set_status(phantom.APP_SUCCESS, "Successfully requested for sensor upgrade")
+        return action_result.set_status(
+            phantom.APP_SUCCESS, "Successfully requested for sensor upgrade"
+        )
 
     def _handle_restart_sensor(self, param):
         self.save_progress(f"In action handler for: {self.get_action_identifier()}")
@@ -811,12 +949,23 @@ class CybereasonConnector(BaseConnector):
                 pylum_ids.extend(filter_arr)
             else:
                 pylum_ids.append(pylum_id)
-            query = json.dumps({"filters": [{"fieldName": "pylumId", "operator": "ContainsIgnoreCase", "values": pylum_ids}]})
+            query = json.dumps(
+                {
+                    "filters": [
+                        {
+                            "fieldName": "pylumId",
+                            "operator": "ContainsIgnoreCase",
+                            "values": pylum_ids,
+                        }
+                    ]
+                }
+            )
 
             res = cr_session.post(url, data=query, headers=self._headers)
             if res.status_code == 204:
                 return action_result.set_status(
-                    phantom.APP_ERROR, "Status Code:204. The sensor names are incorrect or the filters are not valid"
+                    phantom.APP_ERROR,
+                    "Status Code:204. The sensor names are incorrect or the filters are not valid",
                 )
             if res.status_code < 200 or res.status_code >= 399:
                 self._process_response(res, action_result)
@@ -832,7 +981,9 @@ class CybereasonConnector(BaseConnector):
             error = self._get_error_message_from_exception(e)
             return action_result.set_status(phantom.APP_ERROR, f"Error occurred. {error}")
 
-        return action_result.set_status(phantom.APP_SUCCESS, "Successfully requested for sensor restart")
+        return action_result.set_status(
+            phantom.APP_SUCCESS, "Successfully requested for sensor restart"
+        )
 
     def _get_machine_name_by_machine_ip(self, machine_ip, action_result):
         machine_names = []
@@ -844,7 +995,9 @@ class CybereasonConnector(BaseConnector):
             query_path = {
                 "limit": 1000,
                 "offset": 0,
-                "filters": [{"fieldName": "externalIpAddress", "operator": "Equals", "values": [machine_ip]}],
+                "filters": [
+                    {"fieldName": "externalIpAddress", "operator": "Equals", "values": [machine_ip]}
+                ],
             }
             self.save_progress(f"Calling {url} with query {query_path!s}")
             res = cr_session.post(url, json=query_path, headers=self._headers)
@@ -862,7 +1015,9 @@ class CybereasonConnector(BaseConnector):
         except Exception as e:
             error = self._get_error_message_from_exception(e)
             self.save_progress(error)
-            return RetVal(action_result.set_status(phantom.APP_ERROR, f"Error occurred. {error}"), None)
+            return RetVal(
+                action_result.set_status(phantom.APP_ERROR, f"Error occurred. {error}"), None
+            )
 
         return RetVal(action_result.set_status(phantom.APP_SUCCESS), machine_names)
 
@@ -998,21 +1153,31 @@ class CybereasonConnector(BaseConnector):
         # get the asset config
         config = self.get_config()
 
-        self._base_url = config.get("base_url", "").rstrip("/")  # Remove trailing '/' characters (if any) from URL
+        self._base_url = config.get("base_url", "").rstrip(
+            "/"
+        )  # Remove trailing '/' characters (if any) from URL
         self._username = config.get("username")
         self._password = config.get("password")
         requested_verify = config.get("verify_server_cert")
         allow_insecure_tls = config.get("allow_insecure_tls", False) is True
         previous_tls_config_version = self._state.get("tls_config_version", 1)
         self._verify_server_cert = requested_verify is not False or not allow_insecure_tls
-        if previous_tls_config_version < self.TLS_CONFIG_VERSION and requested_verify is False and not allow_insecure_tls:
+        if (
+            previous_tls_config_version < self.TLS_CONFIG_VERSION
+            and requested_verify is False
+            and not allow_insecure_tls
+        ):
             self.save_progress(
                 "Certificate verification was enabled because the previous false setting was not reconfirmed with Allow insecure TLS"
             )
         elif requested_verify is False and not allow_insecure_tls:
-            self.save_progress("Certificate verification remains enabled until Allow insecure TLS explicitly confirms the opt-out")
+            self.save_progress(
+                "Certificate verification remains enabled until Allow insecure TLS explicitly confirms the opt-out"
+            )
         elif not self._verify_server_cert:
-            self.save_progress("Warning: TLS certificate verification was explicitly disabled for this asset")
+            self.save_progress(
+                "Warning: TLS certificate verification was explicitly disabled for this asset"
+            )
         self._state["tls_config_version"] = self.TLS_CONFIG_VERSION
         self._headers = {"Content-Type": "application/json"}
         self._headers.update({"User-Agent": "CybereasonPhantom/2.1.0 (target=unknown)"})
@@ -1070,7 +1235,9 @@ def main():
             headers["Referer"] = login_url
 
             print("Logging into Platform to get the session id")
-            r2 = requests.post(login_url, data=data, headers=headers, timeout=DEFAULT_REQUEST_TIMEOUT)
+            r2 = requests.post(
+                login_url, data=data, headers=headers, timeout=DEFAULT_REQUEST_TIMEOUT
+            )
             session_id = r2.cookies["sessionid"]
         except Exception as e:
             print("Unable to get session id from the platform. Error: " + str(e))

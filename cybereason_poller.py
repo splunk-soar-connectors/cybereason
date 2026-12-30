@@ -34,7 +34,7 @@ import phantom.app as phantom
 import requests
 from phantom.action_result import ActionResult
 
-from cybereason_consts import *
+import cybereason_consts as consts
 from cybereason_session import CybereasonSession
 
 
@@ -54,13 +54,13 @@ class CybereasonPoller:
             is_first_poll = state.get("is_first_poll", True)
 
             ret_val, malop_historical_days = connector._validate_integer(
-                action_result, config["malop_historical_days"], MALOP_HISTORICAL_DAYS_KEY
+                action_result, config["malop_historical_days"], consts.MALOP_HISTORICAL_DAYS_KEY
             )
             if phantom.is_fail(ret_val):
                 return action_result.get_status()
 
             ret_val, malware_historical_days = connector._validate_integer(
-                action_result, config["malware_historical_days"], MALWARE_HISTORICAL_DAYS_KEY
+                action_result, config["malware_historical_days"], consts.MALWARE_HISTORICAL_DAYS_KEY
             )
             if phantom.is_fail(ret_val):
                 return action_result.get_status()
@@ -197,7 +197,7 @@ class CybereasonPoller:
             if not self.feature_translation:
                 url = f"{connector._base_url}/rest/translate/features/all"
                 self.feature_translation = self.cr_session.get(
-                    url, timeout=DEFAULT_REQUEST_TIMEOUT
+                    url, timeout=consts.DEFAULT_REQUEST_TIMEOUT
                 ).json()
             # At this point we are guaranteed to have a feature translation
             (decision_feature_type, decision_feature_key) = self._get_decision_feature_details(
@@ -245,7 +245,10 @@ class CybereasonPoller:
         try:
             while hasMoreSensors and iterCount < 100:
                 response = self.cr_session.post(
-                    url=url, json=query, headers=connector._headers, timeout=DEFAULT_REQUEST_TIMEOUT
+                    url=url,
+                    json=query,
+                    headers=connector._headers,
+                    timeout=consts.DEFAULT_REQUEST_TIMEOUT,
                 )
                 result = response.json()
                 sensors = sensors + result["sensors"]
@@ -291,7 +294,10 @@ class CybereasonPoller:
         process_details = {}
         try:
             res = self.cr_session.post(
-                url=url, json=query, headers=connector._headers, timeout=DEFAULT_REQUEST_TIMEOUT
+                url=url,
+                json=query,
+                headers=connector._headers,
+                timeout=consts.DEFAULT_REQUEST_TIMEOUT,
             )
             process_details = res.json()["data"]["resultIdToElementDataMap"]
         except Exception as e:
@@ -344,7 +350,10 @@ class CybereasonPoller:
         connection_details = {}
         try:
             res = self.cr_session.post(
-                url=url, json=query, headers=connector._headers, timeout=DEFAULT_REQUEST_TIMEOUT
+                url=url,
+                json=query,
+                headers=connector._headers,
+                timeout=consts.DEFAULT_REQUEST_TIMEOUT,
             )
             connection_details = res.json()["data"]["resultIdToElementDataMap"]
         except Exception as e:
@@ -387,7 +396,10 @@ class CybereasonPoller:
         user_details = {}
         try:
             res = self.cr_session.post(
-                url=url, json=query, headers=connector._headers, timeout=DEFAULT_REQUEST_TIMEOUT
+                url=url,
+                json=query,
+                headers=connector._headers,
+                timeout=consts.DEFAULT_REQUEST_TIMEOUT,
             )
             user_details = res.json()["data"]["resultIdToElementDataMap"]
         except Exception as e:
@@ -417,7 +429,7 @@ class CybereasonPoller:
         existing_container_id = False
 
         try:
-            r = requests.get(url, verify=False, timeout=DEFAULT_REQUEST_TIMEOUT)  # nosemgrep
+            r = requests.get(url, verify=False, timeout=consts.DEFAULT_REQUEST_TIMEOUT)  # nosemgrep
             resp_json = r.json()
         except Exception as e:
             err = connector._get_error_message_from_exception(e)
@@ -449,7 +461,9 @@ class CybereasonPoller:
             del update_json["artifacts"]
             url = f"{connector.get_phantom_base_url()}rest/container/{existing_container_id}"
             # nosemgrep: python.requests.security.disabled-cert-validation.disabled-cert-validation
-            r = requests.post(url, json=update_json, verify=False, timeout=DEFAULT_REQUEST_TIMEOUT)
+            r = requests.post(
+                url, json=update_json, verify=False, timeout=consts.DEFAULT_REQUEST_TIMEOUT
+            )
             resp_json = r.json()
 
             for artifact in container["artifacts"]:
@@ -485,7 +499,7 @@ class CybereasonPoller:
     def _get_artifact(self, connector, config, source_data_identifier, container_id):
         url = f'{connector.get_phantom_base_url()}rest/artifact?_filter_source_data_identifier="{source_data_identifier}"&_filter_container_id={container_id}&sort=id&order=desc'
         try:
-            r = requests.get(url, verify=False, timeout=DEFAULT_REQUEST_TIMEOUT)  # nosemgrep
+            r = requests.get(url, verify=False, timeout=consts.DEFAULT_REQUEST_TIMEOUT)  # nosemgrep
             resp_json = r.json()
         except Exception as e:
             err = connector._get_error_message_from_exception(e)
@@ -533,7 +547,10 @@ class CybereasonPoller:
                     "perFeatureLimit": max_number_malops,
                 }
                 res = self.cr_session.post(
-                    url=url, json=query, headers=connector._headers, timeout=DEFAULT_REQUEST_TIMEOUT
+                    url=url,
+                    json=query,
+                    headers=connector._headers,
+                    timeout=consts.DEFAULT_REQUEST_TIMEOUT,
                 )
                 malops_dict[malop["guid"]] = res.json()["data"]["resultIdToElementDataMap"][
                     malop["guid"]
@@ -794,7 +811,10 @@ class CybereasonPoller:
         query = malop_id
         try:
             res = self.cr_session.post(
-                url=url, data=query, headers=connector._headers, timeout=DEFAULT_REQUEST_TIMEOUT
+                url=url,
+                data=query,
+                headers=connector._headers,
+                timeout=consts.DEFAULT_REQUEST_TIMEOUT,
             )
             comments = res.json()
             for comment in comments:

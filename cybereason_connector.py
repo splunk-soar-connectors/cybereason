@@ -39,7 +39,7 @@ from phantom.action_result import ActionResult
 from phantom.base_connector import BaseConnector
 
 # Usage of the consts file is recommended
-from cybereason_consts import *
+import cybereason_consts as consts
 from cybereason_poller import CybereasonPoller
 from cybereason_query_actions import CybereasonQueryActions
 from cybereason_session import CybereasonSession
@@ -122,8 +122,8 @@ class CybereasonConnector(BaseConnector):
         :return: error message
         """
 
-        error_code = ERROR_CODE_MESSAGE
-        error_message = ERROR_MESSAGE_UNAVAILABLE
+        error_code = consts.ERROR_CODE_MESSAGE
+        error_message = consts.ERROR_MESSAGE_UNAVAILABLE
         try:
             if e.args:
                 if len(e.args) > 1:
@@ -141,18 +141,18 @@ class CybereasonConnector(BaseConnector):
             try:
                 if not float(parameter).is_integer():
                     return action_result.set_status(
-                        phantom.APP_ERROR, INVALID_INTEGER_ERROR_MESSAGE.format(key)
+                        phantom.APP_ERROR, consts.INVALID_INTEGER_ERROR_MESSAGE.format(key)
                     ), None
 
                 parameter = int(parameter)
             except:
                 return action_result.set_status(
-                    phantom.APP_ERROR, INVALID_INTEGER_ERROR_MESSAGE.format(key)
+                    phantom.APP_ERROR, consts.INVALID_INTEGER_ERROR_MESSAGE.format(key)
                 ), None
 
             if parameter < 0:
                 return action_result.set_status(
-                    phantom.APP_ERROR, INVALID_NON_NEGATIVE_INTEGER_ERROR_MESSAGE.format(key)
+                    phantom.APP_ERROR, consts.INVALID_NON_NEGATIVE_INTEGER_ERROR_MESSAGE.format(key)
                 ), None
 
         return phantom.APP_SUCCESS, parameter
@@ -386,7 +386,7 @@ class CybereasonConnector(BaseConnector):
         malop_id = self._get_string_param(param["malop_id"])
 
         soar_status = param["status"]
-        cybereason_status = SOAR_TO_CYBEREASON_STATUS.get(soar_status)
+        cybereason_status = consts.SOAR_TO_CYBEREASON_STATUS.get(soar_status)
         if not cybereason_status:
             self.save_progress("Invalid status selected")
             return action_result.set_status(
@@ -665,7 +665,7 @@ class CybereasonConnector(BaseConnector):
 
         reputation_item = self._get_string_param(param.get("reputation_item_hash"))
         custom_reputation = param.get("custom_reputation")
-        if custom_reputation not in CUSTOM_REPUTATION_LIST:
+        if custom_reputation not in consts.CUSTOM_REPUTATION_LIST:
             return action_result.set_status(
                 phantom.APP_ERROR,
                 "Please provide a valid value for the 'custom_reputation' action parameter",
@@ -1222,7 +1222,7 @@ def main():
             login_url = CybereasonConnector._get_phantom_base_url() + "/login"
 
             print("Accessing the Login page")
-            r = requests.get(login_url, timeout=DEFAULT_REQUEST_TIMEOUT)
+            r = requests.get(login_url, timeout=consts.DEFAULT_REQUEST_TIMEOUT)
             csrftoken = r.cookies["csrftoken"]
 
             data = dict()
@@ -1236,7 +1236,7 @@ def main():
 
             print("Logging into Platform to get the session id")
             r2 = requests.post(
-                login_url, data=data, headers=headers, timeout=DEFAULT_REQUEST_TIMEOUT
+                login_url, data=data, headers=headers, timeout=consts.DEFAULT_REQUEST_TIMEOUT
             )
             session_id = r2.cookies["sessionid"]
         except Exception as e:

@@ -4,7 +4,7 @@ Publisher: Cybereason <br>
 Connector Version: 3.0.0 <br>
 Product Vendor: Cybereason <br>
 Product Name: Cybereason <br>
-Minimum Product Version: 5.3.5
+Minimum Product Version: 7.0.0
 
 This app integrates with the Cybereason platform to perform investigative, contain, and corrective actions on Malop and Malware events
 

@@ -11,7 +11,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-# File: cybereason_poller.py
+# This source file is cybereason_poller.py.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -460,7 +460,7 @@ class CybereasonPoller:
             update_json = container.copy()
             del update_json["artifacts"]
             url = f"{connector.get_phantom_base_url()}rest/container/{existing_container_id}"
-            # nosemgrep: python.requests.security.disabled-cert-validation.disabled-cert-validation
+            # nosemgrep: python.requests.security.disabled-cert-validation.disabled-cert-validation  # noqa: ERA001
             r = requests.post(
                 url, json=update_json, verify=False, timeout=consts.DEFAULT_REQUEST_TIMEOUT
             )
@@ -840,7 +840,7 @@ class CybereasonPoller:
         url = "{}/#/malop/{}".format(connector._base_url.rstrip("/"), malop_id)
         link_artifact = {
             # Just using the URL does not work for some reason
-            # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1
+            # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1  # noqa: ERA001
             "source_data_identifier": hashlib.sha1(url.encode()).hexdigest(),
             "name": url,
             "description": "Link to view the Malop in the Cybereason console",
